@@ -4,7 +4,7 @@ Passive screen overlay and spin dashboard for ROB RUN roulette. It watches the w
 
 ## Credit
 
-The detector and overlay base is FeltPulse, by [skyunwritten](https://www.unknowncheats.me/) on unknowncheats.me. That is the capture, the winning-diamond OCR, and almost all of the overlay in `feltpulse.py`. The on-screen line still says "made by Skyunwritten". That line is unchanged.
+The detector and overlay base is [FeltPulse v1](https://www.unknowncheats.me/forum/rob-run/784144-feltpulse-v1-rob-run-3d-roulette-heatmap-momentum-radar-synced-bet-timer-len.html), by [skyunwritten](https://www.unknowncheats.me/forum/members/3831524.html). That is the capture, the winning-diamond OCR, and almost all of the overlay in `feltpulse.py`. The on-screen line still says "made by Skyunwritten". That line is unchanged.
 
 The web dashboard, strategy planner, and chip suggestion are added on top of that base. This repository does not claim FeltPulse as original work and does not relicense it. See `LICENSE`.
 

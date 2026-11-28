@@ -1,8 +1,11 @@
 Rob Run Smart Roulette
 
-The detector and overlay base is FeltPulse, by skyunwritten
-(https://www.unknowncheats.me/). That includes the screen capture and the
-winning-diamond OCR in feltpulse.py, which is almost all of that file.
+The detector and overlay base is FeltPulse v1, by skyunwritten
+(https://www.unknowncheats.me/forum/members/3831524.html).
+The original post is
+https://www.unknowncheats.me/forum/rob-run/784144-feltpulse-v1-rob-run-3d-roulette-heatmap-momentum-radar-synced-bet-timer-len.html
+That includes the screen capture and the winning-diamond OCR in
+feltpulse.py, which is almost all of that file.
 It is included with credit. This repository does not claim that base as
 original work and does not relicense it.
 
