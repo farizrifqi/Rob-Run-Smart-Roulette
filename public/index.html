@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roulette Live Analyzer (European)</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--text:#1c2330;--muted:#667085;--line:#e3e6eb;--accent:#2563eb;--red:#c62828;--black:#222;--green:#1b7a3a}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--text:#e8ebf0;--muted:#98a2b3;--line:#2c3340;--accent:#6ea0ff;--black:#444}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{height:100vh;width:100%;display:flex;flex-direction:column;gap:6px;padding:8px 10px;font:13px/1.3 system-ui,sans-serif;background:var(--bg);color:var(--text)}
+main{flex:1;min-height:0;width:100%;max-width:none;display:flex;flex-direction:column;gap:6px}
+header,.warn{flex:0 0 auto;margin:0}
+.primary{flex:0 0 auto;display:grid;grid-template-columns:1.4fr .8fr .8fr;gap:6px}
+.board{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1.45fr .85fr;gap:6px}
+.lower{flex:0 0 30%;min-height:0;display:grid;grid-template-columns:1.2fr .8fr;gap:6px}
+.board .card,.lower .card,.primary .card{min-height:0;overflow:hidden}
+h1{font-size:18px;margin:0}h2{font-size:15px;margin:0 0 6px}
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;min-width:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+button{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit}
+button.collapse{background:var(--card);color:var(--text);border:1px solid var(--line)}
+button.collapse[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{font:inherit;padding:3px 5px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.muted{color:var(--muted)}.small{font-size:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;margin-right:6px}
+.warn{margin:0;border-left:4px solid #d97706;padding:6px 10px;border-radius:6px;background:var(--card);font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+input[type="number"]{font:inherit;padding:4px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text);width:8em}
+.card p{margin:0}
+.loc{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#felt{flex:1;min-height:0;height:100%;display:grid;grid-template-columns:1.1fr repeat(12,minmax(0,1fr)) 1.4fr;grid-template-rows:repeat(5,minmax(0,1fr));gap:2px;background:#0d5c2e;padding:4px;border-radius:8px}
+#wrap{flex:1;min-height:0;display:flex}
+.wheel{display:flex;gap:1px;height:32px;min-height:32px}
+.wheel .pocket{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;color:#fff;font:700 9px/1 system-ui;border-radius:2px}
+.cell.lit,.pocket.lit{box-shadow:inset 0 0 0 3px #ffd54a;z-index:4}
+.sug-row{cursor:pointer;border-radius:4px;padding:1px 2px}
+.sug-row:hover,.sug-row.on{background:rgba(37,99,235,.14)}
+.cell{position:relative;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.55);border-radius:3px;color:#fff;font-weight:600;overflow:hidden;background:transparent;min-width:0;min-height:0}
+.cell.red{background:var(--red)}.cell.black{background:var(--black)}.cell.z{background:var(--green);border-color:#fff}
+.cell::after{content:"";position:absolute;inset:0;background:#ffd54a;opacity:var(--h,0);pointer-events:none}
+.cell b{position:relative;z-index:1;font-size:12px}
+.cell.area b{font-size:10px;text-align:center;line-height:1.05}.cell.area small{display:block;font-weight:400;font-size:8px;opacity:.8}
+.chip{position:absolute;z-index:2;right:1px;bottom:1px;min-width:16px;height:14px;border-radius:7px;background:#fff;color:#111;border:1px dashed #999;font:700 8px/12px system-ui;text-align:center;font-style:normal;padding:0 2px}
+.cell.last{outline:2px solid #fff;outline-offset:-2px}
+.cell.pick{box-shadow:inset 0 0 0 2px #ffd54a}
+.cell s{position:absolute;z-index:3;left:1px;top:0;text-decoration:none;font:700 8px system-ui;color:#ffd54a;background:rgba(0,0,0,.65);border-radius:2px;padding:0 2px}
+.legend{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips{display:flex;flex-wrap:wrap;gap:4px;min-height:0;overflow:hidden}
+.c{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;border-radius:50%;color:#fff;font-weight:600;font-size:12px}
+.c.red{background:var(--red)}.c.black{background:var(--black)}.c.z{background:var(--green)}
+table{width:100%;border-collapse:collapse}td,th{padding:2px 4px;border-bottom:1px solid var(--line);text-align:left;font-size:12px}
+.wrow{display:grid;grid-template-columns:118px minmax(0,1fr) 42px;gap:6px;align-items:center}
+.wbar{height:7px;background:var(--line);border-radius:99px;overflow:hidden}
+.wbar i{display:block;height:100%;background:var(--accent)}
+.pos{color:#16a34a;font-weight:600}.neg{color:#dc2626}
+.skip{font-size:18px;font-weight:700}
+.stake-pill{position:absolute;z-index:4;right:1px;bottom:1px;background:#111;color:#ffd54a;border-radius:3px;font:700 8px system-ui;padding:0 2px}
+#status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tip{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--line);color:var(--muted);font:700 10px/1 system-ui;cursor:help;position:relative;vertical-align:middle;margin-left:4px}
+.tip:hover::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);width:max-content;max-width:260px;white-space:normal;background:#111827;color:#f9fafb;padding:6px 8px;border-radius:6px;font:400 11.5px/1.35 system-ui;box-shadow:0 4px 12px rgba(0,0,0,.25);z-index:50;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Roulette Live Analyzer <span class="muted small">European · 0–36</span></h1>
+  <div class="bar">
+    <button id="refresh" type="button">Refresh data</button>
+    <button id="clear-data" type="button" class="collapse">Clear data</button>
+    <span class="tip" data-tip="A fair wheel has no memory. The round is 43s, with 20s to bet. That clock does not pick the next number. Display only. No real money.">i</span>
+    <label>Auto-refresh <select id="every"><option value="1000" selected>every 1 s</option><option value="2000">every 2 s</option><option value="5000">every 5 s</option><option value="0">off</option></select></label>
+    <label><input type="checkbox" id="rev"> newest row is first in CSV</label>
+    <span id="status" class="muted small">connecting…</span>
+  </div>
+</header>
+<p class="warn" hidden></p>
+<section class="primary">
+  <article class="card" id="chip-card">
+    <h2>Chip suggestion <span class="tip" id="tip-suggest" data-tip="Hover a line to light those pockets on the felt and the wheel. Display only. No bet is placed.">i</span></h2>
+    <div class="bar">
+      <label>Starting bankroll <input id="starting" type="number" min="0" step="1000" value="30000"></label>
+      <label>Current stack <input id="remaining" type="number" min="0" step="1000" value="30000"></label>
+      <label>Cap <select id="cap"><option value="10">10%</option><option value="20">20%</option><option value="30">30%</option><option value="50">50% max</option></select></label>
+      <label>Strategy <select id="strategy"><option value="auto">Auto (Priority)</option><option value="stack">Column stack</option><option value="shield">Shield / Cold</option><option value="skip">Skip</option></select></label>
+      <button id="save-session" type="button">Save session</button>
+    </div>
+    <div id="suggest" class="small">Waiting for spins.</div>
+  </article>
+  <article class="card" id="weight-card">
+    <h2>Signal weights <span class="tip" id="tip-weights" data-tip="Lose and win counts move these weights. They are not the stack.">i</span></h2>
+    <div id="weights" class="small">Waiting for the ledger.</div>
+  </article>
+  <article class="card" id="ledger-card">
+    <h2>Lose / Win <span class="tip" id="tip-ledger" data-tip="The weight walk is not your stack. A round never stakes the whole stack.">i</span></h2>
+    <div id="ledger" class="small">Waiting for scored spins.</div>
+  </article>
+</section>
+<section class="board">
+  <article class="card" id="panel-felt">
+    <h2>Felt <span class="muted small">hover a chip line to light the numbers</span></h2>
+    <div class="bar"><label>Badge <select id="mode"><option value="hits">Hit count</option><option value="prob">Model %</option><option value="gap">Spins since hit</option></select></label><span class="legend">Gold outline is the hovered bet, not a placed chip.</span></div>
+    <div id="wheel" class="wheel" aria-label="European wheel order"></div>
+    <div id="wrap"><div id="felt"></div></div>
+  </article>
+  <article class="card" id="panel-outlook">
+    <h2>Next-spin outlook</h2>
+    <div id="top" class="chips"></div>
+    <table id="groups"></table>
+  </article>
+</section>
+<section class="lower">
+  <article class="card" id="panel-backtest">
+    <h2>Backtest <span class="tip" id="tip-backtest" data-tip="Simulation on the loaded spins. Not a forecast. A z-score near 0 is noise.">i</span></h2>
+    <div id="compare" class="small"></div>
+    <div id="bt" class="small"></div>
+  </article>
+  <article class="card" id="panel-recent">
+    <h2>Recent spins <span class="muted small">newer → older last</span></h2>
+    <div id="recent" class="chips"></div>
+  </article>
+</section>
+</main>
+
+<script>
+const EU=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const POS=[];EU.forEach((n,i)=>POS[n]=i);
+const REDS=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+const col=n=>n===0?'z':REDS.has(n)?'red':'black';
+const SIG=['Frequency (hot)','Recent form','Due (gap)','Wheel neighbours','Pocket jumps','Transitions'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let spins=[],ver='',updated=null,W=[1,1,1,1,1,1],timer=null,busy=false,SUGGEST=null,editing=false;
+
+/* ---------- model ---------- */
+const norm=a=>{const s=a.reduce((x,y)=>x+y,0);return a.map(v=>v/s)};
+const order=P=>P.map((_,i)=>i).sort((a,b)=>P[b]-P[a]);
+function signals(S){
+  const T=S.length,c=Array(37).fill(0),r=Array(37).fill(0),gap=Array(37).fill(T),dec=Math.pow(.5,1/20);
+  let w=1;
+  for(let i=T-1;i>=0;i--){const n=S[i];c[n]++;r[n]+=w;w*=dec;if(gap[n]===T)gap[n]=T-1-i}
+  const last=S[T-1],nb=Array(37).fill(.2),K=[1,.7,.45,.25];
+  for(let k=0;k<Math.min(8,T);k++){const p=POS[S[T-1-k]],wk=Math.pow(.8,k);
+    for(let d=-3;d<=3;d++)nb[EU[(p+d+37)%37]]+=wk*K[Math.abs(d)]}
+  const hist=Array(37).fill(1);
+  for(let i=1;i<T;i++)hist[(POS[S[i]]-POS[S[i-1]]+37)%37]++;
+  const jmp=EU.map(()=>0);for(let n=0;n<37;n++)jmp[n]=hist[(POS[n]-POS[last]+37)%37];
+  const m=Array(37).fill(.5);for(let i=0;i<T-1;i++)if(S[i]===last)m[S[i+1]]++;
+  return [norm(c.map(v=>v+1)),norm(r.map(v=>v+.3)),norm(gap.map(g=>1+Math.min(g,111)/37)),norm(nb),norm(jmp),norm(m)];
+}
+function blend(sg,w){
+  const tw=w.reduce((a,b)=>a+b,0);if(!tw)return Array(37).fill(1/37);
+  const P=Array(37).fill(0);sg.forEach((p,s)=>{for(let n=0;n<37;n++)P[n]+=w[s]*p[n]});return norm(P);
+}
+
+/* ---------- bet areas ---------- */
+const A=[
+ {k:'d1',g:'Dozen',l:'1st 12',row:4,c:'2/6',f:n=>n>=1&&n<=12,fair:12},
+ {k:'d2',g:'Dozen',l:'2nd 12',row:4,c:'6/10',f:n=>n>=13&&n<=24,fair:12},
+ {k:'d3',g:'Dozen',l:'3rd 12',row:4,c:'10/14',f:n=>n>=25,fair:12},
+ {k:'c3',g:'Column',l:'2 to 1',s:'3,6,9…',row:1,c:'14/15',f:n=>n>0&&n%3===0,fair:12},
+ {k:'c2',g:'Column',l:'2 to 1',s:'2,5,8…',row:2,c:'14/15',f:n=>n>0&&n%3===2,fair:12},
+ {k:'c1',g:'Column',l:'2 to 1',s:'1,4,7…',row:3,c:'14/15',f:n=>n>0&&n%3===1,fair:12},
+ {k:'lo',g:'Half',l:'1-18',row:5,c:'2/4',f:n=>n>=1&&n<=18,fair:18},
+ {k:'ev',g:'Parity',l:'EVEN',row:5,c:'4/6',f:n=>n>0&&n%2===0,fair:18},
+ {k:'rd',g:'Colour',l:'RED',cls:'red',row:5,c:'6/8',f:n=>REDS.has(n),fair:18},
+ {k:'bk',g:'Colour',l:'BLACK',cls:'black',row:5,c:'8/10',f:n=>n>0&&!REDS.has(n),fair:18},
+ {k:'od',g:'Parity',l:'ODD',row:5,c:'10/12',f:n=>n%2===1,fair:18},
+ {k:'hi',g:'Half',l:'19-36',row:5,c:'12/14',f:n=>n>=19,fair:18}];
+
+/* ---------- render ---------- */
+function render(){
+  const S=(window.rev.checked?spins.slice().reverse():spins).slice(-3000),T=S.length;
+  if(T<2){$('felt').innerHTML='<p style="color:#fff;grid-column:1/-1">Need at least 2 spins.</p>';return}
+  const P=blend(signals(S),W),rk=order(P),mode=$('mode').value,last=S[T-1];
+  const hits=Array(37).fill(0),gap=Array(37).fill(T);S.forEach((n,i)=>{hits[n]++;gap[n]=T-1-i});
+  const pmin=Math.min(...P),pmax=Math.max(...P),top=new Set(rk.slice(0,6));
+  const val=(h,p,g)=>mode==='hits'?h:mode==='prob'?(p*100).toFixed(1):g;
+  const ar=A.map(a=>{const ns=[...Array(37).keys()].filter(a.f);
+    return {...a,p:ns.reduce((s,n)=>s+P[n],0),h:ns.reduce((s,n)=>s+hits[n],0),g:Math.min(...ns.map(n=>gap[n])),q:a.fair/37}});
+  const best={};ar.forEach(a=>{if(!best[a.g]||a.p/a.q>best[a.g].p/best[a.g].q)best[a.g]=a});
+  const pickk=new Set(Object.values(best).map(a=>a.k));
+  let h='';
+  const nc=(n,r,c)=>`<div class="cell ${col(n)} ${n===last?'last':''} ${top.has(n)?'pick':''}" data-n="${n}" style="grid-row:${r};grid-column:${c};--h:${((P[n]-pmin)/(pmax-pmin||1)*.55).toFixed(2)}" title="${n}: ${hits[n]} hits · model ${(P[n]*100).toFixed(2)}% (fair 2.70%) · ${gap[n]} spins since"><b>${n}</b><i class="chip">${val(hits[n],P[n],gap[n])}</i>${top.has(n)?`<s>#${rk.indexOf(n)+1}</s>`:''}</div>`;
+  h+=nc(0,'1/4','1');
+  for(let k=0;k<12;k++)for(let r=1;r<=3;r++)h+=nc(k*3+(4-r),r,k+2);
+  ar.forEach(a=>{const rel=a.p/a.q;
+    h+=`<div class="cell area ${a.cls||''} ${pickk.has(a.k)?'pick':''}" data-key="${a.k}" style="grid-row:${a.row};grid-column:${a.c};--h:${Math.max(0,Math.min(.5,(rel-.9)*4)).toFixed(2)}" title="${a.l}: model ${(a.p*100).toFixed(1)}% vs fair ${(a.q*100).toFixed(1)}%"><b>${a.l}${a.s?`<small>${a.s}</small>`:''}</b><i class="chip">${val(a.h,a.p,a.g)}</i>${pickk.has(a.k)?'<s>★</s>':''}</div>`});
+  $('felt').innerHTML=h;
+  markStakes();
+  const chip=n=>`<span class="c ${col(n)}">${n}</span>`;
+  $('top').innerHTML=rk.slice(0,6).map(n=>chip(n)+`<span class="small" style="align-self:center;margin-right:8px">${(P[n]*100).toFixed(1)}%</span>`).join('');
+  $('groups').innerHTML='<tr><th>Group</th><th>Best pick</th><th>Model</th><th>Fair</th></tr>'+Object.values(best).map(a=>{
+    const d=(a.p-a.q)*100;return `<tr><td>${a.g}</td><td><b>${a.l}${a.s?' '+a.s:''}</b></td><td>${(a.p*100).toFixed(1)}% <span class="${d>0?'pos':'neg'}">(${d>0?'+':''}${d.toFixed(1)})</span></td><td>${(a.q*100).toFixed(1)}%</td></tr>`}).join('');
+  const chrono=(window.rev.checked?spins.slice().reverse():spins);
+  $('recent').innerHTML=chrono.slice(-40).reverse().map(chip).join('');
+  backtest(S);
+}
+
+function money(n){const v=Number(n)||0;const sign=v>0?'+':v<0?'-':'';return sign+'$'+Math.abs(v).toLocaleString('en-US');}
+function markStakes(){
+  if(!SUGGEST||SUGGEST.action!=='PLACE')return;
+  for(const p of SUGGEST.placements||[]){
+    const label=p.count_label||String(p.stake);
+    if(p.kind==='straight'&&p.numbers&&p.numbers.length===1){
+      const cell=document.querySelector('#felt [data-n="'+p.numbers[0]+'"]');
+      if(cell)cell.insertAdjacentHTML('beforeend','<i class="stake-pill">'+esc(label)+'</i>');
+    }else if(p.key){
+      const cell=document.querySelector('#felt [data-key="'+p.key+'"]');
+      if(cell)cell.insertAdjacentHTML('beforeend','<i class="stake-pill">'+esc(label)+'</i>');
+    }
+    if(p.numbers&&p.numbers.length>1&&p.numbers.length<=6){
+      for(const n of p.numbers){
+        const cell=document.querySelector('#felt [data-n="'+n+'"]');
+        if(cell)cell.insertAdjacentHTML('beforeend','<i class="stake-pill">'+esc(label)+'</i>');
+      }
+    }
+  }
+}
+function showCompare(L){
+  const rows=L.comparison||[];
+  if(!rows.length){$('compare').textContent='';return}
+  const body=rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.net}</td><td>${r.drawdown}</td></tr>`).join('');
+  $('compare').innerHTML=`<table><tr><th>Strategy simulation</th><th>Net</th><th>Worst drawdown</th></tr>${body}</table>`;
+  const tip=$('tip-backtest');
+  if(tip)tip.dataset.tip=(L.sample_note||'Simulation on the loaded spins. Not a forecast.')+' A z-score near 0 is noise, not a pattern.';
+}
+function backtest(S){
+  const T=S.length,start=Math.max(10,T-300);
+  if(T<=start){$('bt').textContent='Need more than 10 spins for a backtest.';return}
+  let n=0,b6=0,b12=0,bd=0;const sig=SIG.map(()=>0);
+  for(let t=start;t<T;t++){
+    const sg=signals(S.slice(0,t)),act=S[t],P=blend(sg,W),rk=order(P);n++;
+    if(rk.slice(0,6).includes(act))b6++;if(rk.slice(0,12).includes(act))b12++;
+    const dz=[1,2,3].map(d=>{let s=0;for(let k=(d-1)*12+1;k<=d*12;k++)s+=P[k];return s});
+    if(act>0&&Math.ceil(act/12)-1===dz.indexOf(Math.max(...dz)))bd++;
+    sg.forEach((p,i)=>{if(order(p).slice(0,12).includes(act))sig[i]++});
+  }
+  const row=(name,hit,q)=>{const z=(hit-n*q)/Math.sqrt(n*q*(1-q));
+    return `<tr><td>${name}</td><td>${hit}/${n} = <b>${(hit/n*100).toFixed(1)}%</b></td><td>${(q*100).toFixed(1)}%</td><td class="${z>2?'pos':''}">${z>0?'+':''}${z.toFixed(2)}</td></tr>`};
+  $('bt').innerHTML=`<table><tr><th>Test (predict, then check next spin)</th><th>Model hit rate</th><th>Random</th><th>z-score</th></tr>
+    ${row('Blend: actual in top 6 numbers',b6,6/37)}${row('Blend: actual in top 12 numbers',b12,12/37)}${row('Blend: best dozen',bd,12/37)}
+    ${SIG.map((s,i)=>row('Only «'+s+'» top 12',sig[i],12/37)).join('')}</table>`;
+}
+
+/* ---------- UI + live loading ---------- */
+function showLedger(L){
+  if(!L){$('suggest').textContent='Suggestion ledger unavailable.';$('ledger').textContent='Suggestion ledger unavailable.';return}
+  if(Array.isArray(L.weights)&&L.weights.length===6)W=L.weights.slice();
+  const names=Array.isArray(L.weight_names)&&L.weight_names.length===6?L.weight_names:SIG;
+  const max=Math.max(...W,0.01);
+  $('weights').innerHTML=names.map((s,i)=>{
+    const pct=Math.max(4,Math.round((Number(W[i])||0)/max*100));
+    return `<div class="wrow"><span>${esc(s)}</span><span class="wbar"><i style="width:${pct}%"></i></span><b>${Number(W[i]).toFixed(2)}</b></div>`;
+  }).join('');
+  const wtip=$('tip-weights');
+  if(wtip)wtip.dataset.tip=`Lose ${L.losses??0} / Win ${L.wins??0} feeds these weights. ${L.weight_note||'They are not the stack.'}`;
+  const bank=L.bankroll||{};
+  const session=L.session_net??((bank.remaining??0)-(bank.starting??0));
+  $('ledger').innerHTML=`<p>Stack <b>${bank.remaining??'—'}</b> from start ${bank.starting??'—'} · session ${session>0?'+':''}${session}</p>`;
+  const ltip=$('tip-ledger');
+  if(ltip)ltip.dataset.tip=`The weight walk is not your stack. A round never stakes the whole stack. ${L.disclaimer||''}`;
+  showCompare(L);
+  const sug=L.suggestion;
+  const allowed=new Set(['auto','stack','shield','skip']);
+  const picked=allowed.has(bank.strategy)?bank.strategy:'auto';
+  if(!editing&&bank.starting!=null){$('starting').value=bank.starting;$('remaining').value=bank.remaining;$('strategy').value=picked;$('cap').value=String(bank.cap_percent||10)}
+  if(!sug){$('suggest').innerHTML=`<p>${esc(L.reason||'Need more spins.')}</p><p class="muted">${esc(L.disclaimer||'')}</p>`;SUGGEST=null;return}
+  if(!sug.action){
+    const rows=(sug.placements||[]).map(p=>`<p class="loc"><b>${esc(p.count_label)}</b> on ${esc(p.location)} <span class="muted">${esc(p.payout)} · stake ${p.stake}</span></p>`).join('');
+    $('suggest').innerHTML=`<p>${esc(sug.headline||'')}</p>${rows}<p>Total stake <b>${sug.total_stake}</b> / cap ${sug.cap}.</p><p class="muted">Restart FeltPulse to use the bankroll signal. Display only.</p>`;
+    return;
+  }
+  SUGGEST=sug;
+  const chance=sug.win_count==null?'—':`${sug.win_count} of 37 (${((sug.win_chance||0)*100).toFixed(1)}%)`;
+  const action=sug.action==='SKIP'?'<p class="skip">SKIP</p>':'<p class="skip">PLACE · '+esc(sug.strategy||'')+' · '+esc(sug.confidence||'')+'</p>';
+  const rows=(sug.placements||[]).map(p=>`<p class="loc sug-row" data-numbers="${(p.numbers||[]).join(',')}"><b>${esc(p.count_label)}</b> on ${esc(p.location)} <span class="muted">${esc(p.payout)} · stake ${p.stake}</span></p>`).join('');
+  const flags=[sug.big_win,sug.big_loss].filter(Boolean).map(s=>`<p><b>${esc(s)}</b></p>`).join('');
+  $('suggest').innerHTML=`${action}${rows}
+    <p>Stake <b>${sug.total_stake}</b> · cap ${sug.cap}${sug.effective_cap_percent?' ('+sug.effective_cap_percent+'%)':''} · left ${sug.remaining}</p>
+    <p>Win chance <b>${chance}</b></p>
+    <p>Best case <b class="pos">${money(sug.best)}</b> · Worst case <b class="neg">${money(sug.worst)}</b> · Average ${money(Math.round(sug.average||0))} per spin</p>
+    ${flags}`;
+  const stip=$('tip-suggest');
+  if(stip)stip.dataset.tip=`${sug.reason||sug.mix_reason||''} Hover a line to light those pockets on the felt and the wheel. Display only.`;
+  bindHover();
+}
+async function saveBankroll(field){
+  editing=true;
+  try{
+    await fetch('/api/bankroll',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      field,starting:Number($('starting').value),remaining:Number($('remaining').value),strategy:$('strategy').value,cap_percent:Number($('cap').value),spin_count:spins.length
+    })});
+  }catch(e){}
+  editing=false;
+  refresh(true);
+}
+function drawWheel(){
+  if($('wheel').childElementCount)return;
+  $('wheel').innerHTML=EU.map(n=>`<span class="pocket ${col(n)}" data-n="${n}" title="Wheel pocket ${n}">${n}</span>`).join('');
+}
+function lightNumbers(csv){
+  const set=new Set(String(csv||'').split(',').filter(Boolean).map(Number));
+  document.querySelectorAll('[data-n]').forEach(el=>el.classList.toggle('lit',set.has(Number(el.dataset.n))));
+}
+function bindHover(){
+  document.querySelectorAll('.sug-row').forEach(row=>{
+    row.onmouseenter=()=>lightNumbers(row.dataset.numbers);
+    row.onmouseleave=()=>lightNumbers('');
+  });
+}
+$('save-session').onclick=async()=>{
+  try{
+    const r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const j=await r.json();
+    if(!r.ok)throw new Error(j.error||'save failed');
+    $('status').textContent='Saved session '+j.name;
+  }catch(e){$('status').textContent='Restart FeltPulse to save a session folder.'}
+};
+drawWheel();
+$('starting').addEventListener('change',()=>saveBankroll('starting'));
+$('remaining').addEventListener('change',()=>saveBankroll('remaining'));
+$('cap').addEventListener('change',()=>saveBankroll('cap_percent'));
+$('strategy').addEventListener('change',()=>saveBankroll('strategy'));
+window.rev=$('rev');
+['mode','rev'].forEach(id=>$(id).addEventListener('change',()=>{render();if(id==='rev')refresh(false)}));
+async function refresh(force){
+  if(busy)return;busy=true;
+  try{
+    const revBit=rev.checked?'1':'0';
+    const r=await fetch('/api/spins?v='+(force?'':encodeURIComponent(ver))+'&rev='+revBit,{cache:'no-store'}),j=await r.json();
+    if(j.error)throw new Error(j.error);
+    if(j.changed){ver=j.v;spins=j.spins;updated=j.updated;if(j.ledger)showLedger(j.ledger);render()}
+    const savedAt=updated?new Date(updated).toLocaleTimeString():'not saved yet';
+    $('status').innerHTML=`<span class="dot"></span>${spins.length} spins · file modified ${savedAt} · checked ${new Date().toLocaleTimeString()}`;
+  }catch(e){$('status').textContent='Server unreachable: '+e.message}
+  busy=false;
+}
+function schedule(){clearInterval(timer);const ms=+$('every').value;if(ms)timer=setInterval(()=>refresh(false),ms)}
+$('every').onchange=schedule;
+$('refresh').onclick=()=>{ver='';spins=[];SUGGEST=null;refresh(true)};
+$('clear-data').onclick=async()=>{
+  try{await fetch('/api/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});}catch(e){}
+  ver='';spins=[];SUGGEST=null;refresh(true);
+};
+refresh(true);schedule();
+</script>
+</body>
+</html>

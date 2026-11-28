@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roulette CSV Analyzer</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1c2330;--muted:#667085;--line:#e3e6eb;--accent:#2563eb;--red:#c62828;--black:#222;--green:#2e7d32}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--text:#e8ebf0;--muted:#98a2b3;--line:#2c3340;--accent:#6ea0ff;--red:#e05555;--black:#555;--green:#3fa34d}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:980px;margin:0 auto;padding:20px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+#drop{border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--muted)}
+#drop.over{border-color:var(--accent)}
+button,label.btn{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;font:inherit;display:inline-block}
+button.alt{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.warn{border-left:4px solid #d97706;background:var(--card);padding:10px 14px;border-radius:6px;font-size:14px;margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;border-radius:50%;color:#fff;font-weight:600;font-size:13px;padding:0 4px}
+.red{background:var(--red)}.black{background:var(--black)}.green{background:var(--green)}
+.bars{display:flex;align-items:flex-end;gap:2px;height:140px;margin-top:6px}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:10px;color:var(--muted)}
+.bar i{display:block;width:100%;border-radius:3px 3px 0 0;min-height:1px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
+.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.meter b{display:block;height:100%;background:var(--accent)}
+.hidden{display:none}.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>Roulette CSV Analyzer</h1>
+<p class="sub">Load a CSV of spins and see frequency, patterns and a statistical fairness test. Runs entirely in your browser.</p>
+
+<div class="warn"><b>Honest note:</b> each roulette spin is independent. Past results cannot predict the next number, so the "candidates" below are only based on history (hot/cold, sectors) and have no real edge. Treat this as an analysis tool, not a betting system.</div>
+
+<div class="card">
+  <div id="drop">
+    Drag &amp; drop a CSV here, or
+    <label class="btn">Choose file<input id="file" type="file" accept=".csv,.txt" hidden></label>
+    <button class="alt" id="sample" type="button">Use sample data</button>
+    <div class="muted" style="margin-top:8px;font-size:13px">Expected: a column named <code>number</code> (or any column with values 0–36). Wheel type:
+      <select id="wheel"><option value="eu">European (0–36)</option><option value="us">American (0, 00, 0–36)</option></select>
+    </div>
+  </div>
+  <div id="status" class="muted" style="margin-top:10px"></div>
+</div>
+
+<div id="out" class="hidden">
+  <div class="card"><h2>Last spins (newest last)</h2><div id="recent" class="chips"></div></div>
+
+  <div class="card"><h2>Frequency per number</h2>
+    <div id="bars" class="bars"></div>
+    <div class="muted" style="font-size:13px;margin-top:6px" id="expected"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h2>Hot numbers</h2><div id="hot" class="chips"></div><h2 style="margin-top:14px">Cold / never hit</h2><div id="cold" class="chips"></div></div>
+    <div class="card"><h2>Fairness test (chi-square)</h2><div id="chi"></div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h2>Outside bets</h2><table id="outside"></table></div>
+    <div class="card"><h2>Wheel neighbours (hot sectors)</h2><div id="sectors"></div></div>
+  </div>
+
+  <div class="card"><h2>Next-spin candidates (history-based, not a real prediction)</h2>
+    <p class="muted" style="margin-top:0;font-size:13px">Score = frequency + recent-weighting + neighbour hits on the wheel. Under a fair wheel every number has the same chance next spin.</p>
+    <table id="cands"></table>
+  </div>
+</div>
+</main>
+
+<script>
+const REDS=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+const EU=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const US=[0,28,9,26,30,11,7,20,32,17,5,22,34,15,3,24,36,13,1,'00',27,10,25,29,12,8,19,31,18,6,21,33,16,4,23,35,14,2];
+const $=id=>document.getElementById(id);
+const col=n=>n===0||n==='00'?'green':REDS.has(n)?'red':'black';
+const chip=(n,t)=>`<span class="chip ${col(n)}" title="${t||''}">${n}</span>`;
+
+function parseCSV(text){
+  const rows=text.trim().split(/\r?\n/).map(r=>r.split(/[,;\t]/).map(c=>c.trim().replace(/^"|"$/g,'')));
+  if(!rows.length) return [];
+  const head=rows[0].map(h=>h.toLowerCase());
+  let idx=head.findIndex(h=>['number','num','result','value','spin','roll','winning_number'].includes(h));
+  let start=1;
+  if(idx<0){ // no named column: pick the last column that looks numeric
+    const hasHeader=rows[0].some(c=>isNaN(c)&&c!=='00');
+    start=hasHeader?1:0;
+    idx=rows[start].length-1;
+  }
+  return rows.slice(start).map(r=>r[idx]).filter(v=>v!==undefined&&v!=='')
+    .map(v=>v==='00'?'00':parseInt(v,10)).filter(v=>v==='00'||(Number.isInteger(v)&&v>=0&&v<=36));
+}
+
+function analyze(spins){
+  const us=$('wheel').value==='us', wheel=us?US:EU, N=wheel.length, T=spins.length;
+  const counts=new Map(wheel.map(n=>[n,0]));
+  spins.forEach(s=>{ if(counts.has(s)) counts.set(s,counts.get(s)+1); });
+  const exp=T/N;
+  // recent weighting
+  const rec=new Map(wheel.map(n=>[n,0])); const win=spins.slice(-20);
+  win.forEach((s,i)=>{ if(rec.has(s)) rec.set(s,rec.get(s)+(i+1)/win.length); });
+
+  $('out').classList.remove('hidden');
+  $('recent').innerHTML=spins.slice(-30).map(n=>chip(n)).join('');
+
+  // bars
+  const max=Math.max(...counts.values(),1), colors={green:'var(--green)',red:'var(--red)',black:'var(--black)'};
+  $('bars').innerHTML=wheel.slice().sort((a,b)=>(a==='00'?37:a)-(b==='00'?37:b)).map(n=>{
+    const c=counts.get(n);return `<div class="bar" title="${n}: ${c}">${c||''}<i style="height:${c/max*100}%;background:${colors[col(n)]}"></i>${n}</div>`}).join('');
+  $('expected').textContent=`${T} spins · expected ≈ ${exp.toFixed(2)} hits per number if the wheel is fair`;
+
+  // hot/cold
+  const sorted=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+  $('hot').innerHTML=sorted.slice(0,6).map(([n,c])=>chip(n,c+' hits')+`<span class="muted" style="align-self:center;margin-right:8px">×${c}</span>`).join('');
+  const never=sorted.filter(e=>e[1]===0).map(e=>e[0]);
+  $('cold').innerHTML=never.length?never.map(n=>chip(n,'never hit')).join(''):'<span class="muted">Every number has appeared.</span>';
+
+  // chi-square
+  let chi=0; counts.forEach(c=>chi+=(c-exp)**2/exp);
+  const df=N-1, p=1-gammaP(df/2,chi/2);
+  const verdict=p<0.05?'Deviation looks statistically significant — could be a biased wheel or a data issue.':'No evidence of bias — the distribution is consistent with a fair wheel.';
+  const small=exp<5?`<div class="muted" style="font-size:13px;margin-top:6px">⚠ Expected count per number is only ${exp.toFixed(1)}; chi-square needs roughly ≥5 (≈${Math.ceil(5*N)} spins) to be reliable.</div>`:'';
+  $('chi').innerHTML=`χ² = <b>${chi.toFixed(2)}</b> (df ${df})<br>p-value = <b>${p.toFixed(3)}</b><div class="meter" style="margin:8px 0"><b style="width:${Math.min(100,p*100)}%"></b></div>${verdict}${small}`;
+
+  // outside bets
+  const num=spins.filter(s=>s!==0&&s!=='00'), n=num.length||1;
+  const pct=(f)=>{const k=num.filter(f).length;return `${k} <span class="muted">(${(k/n*100).toFixed(0)}%)</span>`};
+  const zeros=T-num.length;
+  $('outside').innerHTML=`<tr><th>Bet</th><th>Hits</th><th>Fair odds</th></tr>
+  <tr><td>Red / Black</td><td>${pct(x=>REDS.has(x))} / ${pct(x=>!REDS.has(x))}</td><td>${us?'47.4':'48.6'}% each</td></tr>
+  <tr><td>Odd / Even</td><td>${pct(x=>x%2)} / ${pct(x=>x%2===0)}</td><td>${us?'47.4':'48.6'}% each</td></tr>
+  <tr><td>Low 1–18 / High 19–36</td><td>${pct(x=>x<=18)} / ${pct(x=>x>=19)}</td><td>${us?'47.4':'48.6'}% each</td></tr>
+  <tr><td>Dozens 1st / 2nd / 3rd</td><td>${pct(x=>x<=12)} / ${pct(x=>x>12&&x<=24)} / ${pct(x=>x>24)}</td><td>${us?'31.6':'32.4'}% each</td></tr>
+  <tr><td>Columns 1 / 2 / 3</td><td>${pct(x=>x%3===1)} / ${pct(x=>x%3===2)} / ${pct(x=>x%3===0)}</td><td>${us?'31.6':'32.4'}% each</td></tr>
+  <tr><td>Zero(s)</td><td>${zeros}</td><td>${(((us?2:1)/N)*100).toFixed(1)}%</td></tr>`;
+
+  // sectors: sum counts over 5 consecutive pockets on wheel
+  const span=5, secs=wheel.map((_,i)=>{const grp=[];for(let k=-2;k<=2;k++)grp.push(wheel[(i+k+N)%N]);
+    return {centre:wheel[i],grp,hits:grp.reduce((a,x)=>a+counts.get(x),0)}}).sort((a,b)=>b.hits-a.hits);
+  $('sectors').innerHTML=secs.slice(0,3).map(s=>`<div style="margin-bottom:8px"><div class="chips">${s.grp.map(x=>chip(x)).join('')}</div><span class="muted" style="font-size:13px">${s.hits} hits in 5 adjacent pockets (expected ≈ ${(exp*5).toFixed(1)})</span></div>`).join('');
+
+  // candidates
+  const last=spins.slice(-10), nb=new Map(wheel.map(n=>[n,0]));
+  last.forEach(s=>{const i=wheel.indexOf(s);for(let k=-2;k<=2;k++)if(k)nb.set(wheel[(i+k+N)%N],nb.get(wheel[(i+k+N)%N])+1)});
+  const score=wheel.map(n=>({n,s:counts.get(n)/Math.max(exp,1e-9)*0.5+rec.get(n)*0.3+nb.get(n)*0.2}));
+  score.sort((a,b)=>b.s-a.s);
+  const top=score.slice(0,8), mx=top[0].s||1;
+  $('cands').innerHTML=`<tr><th>#</th><th>Number</th><th>History score</th><th>Hits</th></tr>`+top.map((t,i)=>
+    `<tr><td>${i+1}</td><td>${chip(t.n)}</td><td style="width:45%"><div class="meter"><b style="width:${t.s/mx*100}%"></b></div></td><td>${counts.get(t.n)}</td></tr>`).join('')
+    +`<tr><td colspan="4" class="muted" style="font-size:13px">Real probability for each of these next spin: ${(100/N).toFixed(2)}%.</td></tr>`;
+}
+
+// regularized lower incomplete gamma P(a,x) for p-value
+function gammaP(a,x){
+  if(x<=0)return 0;
+  const lg=lgamma(a);
+  if(x<a+1){let s=1/a,t=s;for(let n=1;n<500;n++){t*=x/(a+n);s+=t;if(Math.abs(t)<Math.abs(s)*1e-12)break}return s*Math.exp(-x+a*Math.log(x)-lg)}
+  let b=x+1-a,c=1e300,d=1/b,h=d;
+  for(let i=1;i<500;i++){const an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-12)break}
+  return 1-Math.exp(-x+a*Math.log(x)-lg)*h;
+}
+function lgamma(z){const g=[676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  z-=1;let x=0.99999999999980993;for(let i=0;i<8;i++)x+=g[i]/(z+i+1);const t=z+7.5;return .5*Math.log(2*Math.PI)+(z+.5)*Math.log(t)-t+Math.log(x)}
+
+let spins=[];
+function load(text,name){
+  spins=parseCSV(text);
+  if(!spins.length){$('status').textContent='No valid numbers (0–36) found. Check the CSV has a "number" column.';$('out').classList.add('hidden');return}
+  $('status').textContent=`Loaded ${spins.length} spins${name?' from '+name:''}.`;
+  analyze(spins);
+}
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)f.text().then(t=>load(t,f.name))});
+$('wheel').addEventListener('change',()=>spins.length&&analyze(spins));
+$('sample').onclick=()=>{let s='spin_index,number\n';for(let i=1;i<=200;i++)s+=i+','+Math.floor(Math.random()*37)+'\n';load(s,'random sample (200 spins)')};
+const d=$('drop');
+['dragenter','dragover'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.remove('over')}));
+d.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)f.text().then(t=>load(t,f.name))});
+</script>
+</body>
+</html>

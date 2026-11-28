@@ -1,0 +1,28 @@
+# Local session, calibration, and crash logs
+log/
+data/feltpulse_spins.csv
+data/feltpulse_bankroll.json
+feltpulse_preset.json
+feltpulse_crash_log.txt
+
+# Build output
+dist/
+build/
+build_log.txt
+*.spec
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secrets and local env
+.env
+*.pem
+*.key
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
