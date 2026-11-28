@@ -1,10 +1,12 @@
-# FeltPulse
+# Rob Run Smart Roulette
 
 Passive screen overlay and spin dashboard for ROB RUN roulette. It watches the winning diamond on screen. It does not read game memory, inject code, edit packets, click, or place bets. The wheel is fair RNG. Nothing here is a guaranteed edge. The house edge on a European wheel is 2.70%.
 
 ## Credit
 
-The on-screen OCR capture in `feltpulse.py` is by [skyunwritten](https://www.unknowncheats.me/) on unknowncheats.me. The overlay still says "made by Skyunwritten". That line is unchanged. This repository does not claim that file as original work and does not relicense it. See `LICENSE`.
+The detector and overlay base is FeltPulse, by [skyunwritten](https://www.unknowncheats.me/) on unknowncheats.me. That is the capture, the winning-diamond OCR, and almost all of the overlay in `feltpulse.py`. The on-screen line still says "made by Skyunwritten". That line is unchanged.
+
+The web dashboard, strategy planner, and chip suggestion are added on top of that base. This repository does not claim FeltPulse as original work and does not relicense it. See `LICENSE`.
 
 Spins stay in RAM (last 1,000) until you turn **Autosave spins** on, or you use **Save Spins**. Autosave is off every time the app starts. Disk writes for spins do not turn on by themselves.
 

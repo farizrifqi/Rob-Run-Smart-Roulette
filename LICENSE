@@ -1,10 +1,14 @@
-FeltPulse
+Rob Run Smart Roulette
 
-The on-screen OCR capture in feltpulse.py is the work of skyunwritten
-on https://www.unknowncheats.me/. That file is included with credit.
-This repository does not claim it as original work and does not
-relicense it.
+The detector and overlay base is FeltPulse, by skyunwritten
+(https://www.unknowncheats.me/). That includes the screen capture and the
+winning-diamond OCR in feltpulse.py, which is almost all of that file.
+It is included with credit. This repository does not claim that base as
+original work and does not relicense it.
 
-No open-source license was chosen for the remaining files. They are
+The web dashboard, strategy planner, and chip suggestion are added on
+top of that base.
+
+No open-source license was chosen for those added files. They are
 provided as-is, without warranty. This repository does not grant a
 license to copy them beyond what the repository owner allows.
